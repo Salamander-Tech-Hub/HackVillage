@@ -242,6 +242,7 @@ model Payout {
   idempotencyKey    String      @unique
   paystackTransferCode String?
   ledgerTxHash      String?
+  failureReason     String?
   status            PayoutStatus @default(PENDING)
   escrowVault       EscrowVault @relation(fields: [escrowVaultId], references: [id], onDelete: Cascade)
   submission        Submission? @relation(fields: [submissionId], references: [id])
