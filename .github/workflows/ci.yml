@@ -32,6 +32,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/hackvillage
       SHADOW_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/hackvillage_shadow
       PGPASSWORD: postgres
+      AUTH_SECRET: ci-auth-secret
+      NEXTAUTH_SECRET: ci-auth-secret
 
     steps:
       - uses: actions/checkout@v4
@@ -69,3 +71,9 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Install the Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Organizer browser smoke
+        run: npm run test:e2e

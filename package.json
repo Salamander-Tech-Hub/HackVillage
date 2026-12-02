@@ -18,6 +18,7 @@
     "db:studio": "prisma studio --schema backend/prisma/schema.prisma",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
+    "test:e2e": "playwright test",
     "test:watch": "vitest",
     "postinstall": "prisma generate --schema backend/prisma/schema.prisma"
   },
@@ -43,6 +44,7 @@
     "@types/react": "18.3.20",
     "@types/react-dom": "18.3.6",
     "@types/three": "^0.167.0",
+    "@playwright/test": "1.49.1",
     "eslint": "8.57.1",
     "eslint-config-next": "14.2.35",
     "prettier": "3.5.3",
