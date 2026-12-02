@@ -81,6 +81,11 @@ async function seedClosedEvent(
       update: {},
       create: { teamId: team.id, userId: memberId },
     });
+    await db.registration.upsert({
+      where: { eventId_userId: { eventId: event.id, userId: memberId } },
+      update: {},
+      create: { eventId: event.id, userId: memberId },
+    });
     return team;
   }
 
@@ -470,6 +475,16 @@ async function main() {
         teamId: team.id,
         userId: attendeeTwo.id,
       },
+    }),
+    prisma.registration.upsert({
+      where: { eventId_userId: { eventId: verifiedEvent.id, userId: attendeeOne.id } },
+      update: {},
+      create: { eventId: verifiedEvent.id, userId: attendeeOne.id },
+    }),
+    prisma.registration.upsert({
+      where: { eventId_userId: { eventId: verifiedEvent.id, userId: attendeeTwo.id } },
+      update: {},
+      create: { eventId: verifiedEvent.id, userId: attendeeTwo.id },
     }),
     prisma.judgeAssignment.upsert({
       where: {

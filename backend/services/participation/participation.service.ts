@@ -150,18 +150,32 @@ async function getEventOrThrow(eventId: string) {
   return event;
 }
 
+async function ensureRegistration(eventId: string, userId: string) {
+  return prisma.registration.upsert({
+    where: { eventId_userId: { eventId, userId } },
+    update: {},
+    create: { eventId, userId },
+  });
+}
+
+function toRegistration(registration: {
+  id: string;
+  eventId: string;
+  userId: string;
+  createdAt: Date;
+}): ApiRegistration {
+  return {
+    id: registration.id,
+    eventId: registration.eventId,
+    userId: registration.userId,
+    createdAt: registration.createdAt.toISOString(),
+  };
+}
+
 export async function registerForEvent(eventId: string, userId: string): Promise<ApiRegistration> {
   const event = await getEventOrThrow(eventId);
   assertOpenForParticipation(event.status);
-  const membership = await prisma.teamMember.findFirst({
-    where: { userId, team: { eventId } },
-  });
-  return {
-    id: membership?.id ?? `${eventId}:${userId}`,
-    eventId,
-    userId,
-    createdAt: new Date().toISOString(),
-  };
+  return toRegistration(await ensureRegistration(eventId, userId));
 }
 
 export async function getRegistration(
@@ -169,21 +183,13 @@ export async function getRegistration(
   userId: string,
 ): Promise<{ registered: boolean; registration: ApiRegistration | null }> {
   await getEventOrThrow(eventId);
-  const membership = await prisma.teamMember.findFirst({
-    where: { userId, team: { eventId } },
+  const registration = await prisma.registration.findUnique({
+    where: { eventId_userId: { eventId, userId } },
   });
-  if (!membership) {
+  if (!registration) {
     return { registered: false, registration: null };
   }
-  return {
-    registered: true,
-    registration: {
-      id: membership.id,
-      eventId,
-      userId,
-      createdAt: new Date().toISOString(),
-    },
-  };
+  return { registered: true, registration: toRegistration(registration) };
 }
 
 export async function listEventTeams(eventId: string): Promise<ApiTeam[]> {
@@ -223,6 +229,7 @@ export async function createTeam(eventId: string, userId: string, name: string):
     },
     include: teamInclude,
   });
+  await ensureRegistration(eventId, userId);
   return toTeam(team);
 }
 
@@ -239,6 +246,7 @@ export async function joinTeam(teamId: string, userId: string): Promise<ApiTeam>
 
   const alreadyOnThisTeam = team.members.some((member) => member.userId === userId);
   if (alreadyOnThisTeam) {
+    await ensureRegistration(team.eventId, userId);
     return toTeam(team);
   }
 
@@ -252,6 +260,7 @@ export async function joinTeam(teamId: string, userId: string): Promise<ApiTeam>
   await prisma.teamMember.create({
     data: { teamId: team.id, userId },
   });
+  await ensureRegistration(team.eventId, userId);
 
   const updated = await prisma.team.findUniqueOrThrow({
     where: { id: team.id },

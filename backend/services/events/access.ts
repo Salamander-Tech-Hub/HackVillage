@@ -51,7 +51,7 @@ export function canListJudges(facts: EventAccessFacts): EventAccessDecision {
 
 /**
  * Teams list: the owner, an admin, an assigned judge, or a participant already on a team.
- * This branch has no registration table, so a participant is a team member.
+ * Signup rows live on Registration. Seeing the team list still requires a team membership.
  * Once the event is LIVE, JUDGING, CLOSED, or ARCHIVED, anyone can see the list.
  */
 export function canListTeams(facts: EventAccessFacts): EventAccessDecision {
