@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { getOrganizerOverview, OrganizerApiError } from "@/lib/organizerApi";
+import { getOrganizerAttention, getOrganizerOverview, OrganizerApiError, type AttentionItem } from "@/lib/organizerApi";
 import type { OrganizerOverview } from "@/lib/types";
 import { OrganizerEmptyState } from "@/components/organizer/OrganizerEmptyState";
 
 type OverviewState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; data: OrganizerOverview };
+  | { kind: "ready"; data: OrganizerOverview; attention: AttentionItem[] };
 
 export default function OrganizerOverviewPage() {
   const [state, setState] = useState<OverviewState>({ kind: "loading" });
@@ -17,8 +17,8 @@ export default function OrganizerOverviewPage() {
   const load = useCallback(async () => {
     setState({ kind: "loading" });
     try {
-      const data = await getOrganizerOverview();
-      setState({ kind: "ready", data });
+      const [data, attention] = await Promise.all([getOrganizerOverview(), getOrganizerAttention()]);
+      setState({ kind: "ready", data, attention });
     } catch (error) {
       const message =
         error instanceof OrganizerApiError
@@ -82,6 +82,26 @@ export default function OrganizerOverviewPage() {
         />
       ) : null}
 
+      {state.kind === "ready" && state.attention.length > 0 ? (
+        <section className="org-form" aria-label="Events that need attention">
+          <h2 className="dashboard-title" style={{ fontSize: "1.4rem" }}>
+            Needs attention
+          </h2>
+          <ul className="org-record-list">
+            {state.attention.map((item) => (
+              <li key={`${item.kind}-${item.eventId}`}>
+                <Link href={`/organizer/events/${encodeURIComponent(item.eventId)}`}>
+                  <strong>{item.title}</strong>
+                </Link>
+                <p className="muted small">
+                  {attentionLabel(item.kind)} · {item.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {state.kind === "ready" && state.data.totalEvents > 0 ? (
         <section className="kpi-grid" aria-label="Overview statistics">
           <Kpi label="Total events" value={state.data.totalEvents} />
@@ -94,6 +114,12 @@ export default function OrganizerOverviewPage() {
       ) : null}
     </section>
   );
+}
+
+function attentionLabel(kind: AttentionItem["kind"]): string {
+  if (kind === "deposit") return "Deposit";
+  if (kind === "judging") return "Judging";
+  return "Payout";
 }
 
 function Kpi({ label, value }: { label: string; value: number }) {
