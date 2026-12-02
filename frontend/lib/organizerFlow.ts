@@ -13,7 +13,7 @@ export function nextOrganizerStep(status: string, paystackConfigured: boolean): 
     case "JUDGING":
       return "Close the event once every assigned judge has reviewed every submission.";
     case "CLOSED":
-      return "Save the winners, pay the instant 50%, then the milestone 50%.";
+      return "Save ranked winners, pay the instant 50%, approve each handover, then pay the milestone 50%.";
     case "ARCHIVED":
       return "This event is archived. The history, ledger, and payouts stay on this page.";
     default:

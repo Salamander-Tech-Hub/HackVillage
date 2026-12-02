@@ -5,6 +5,7 @@ import {
   getEventLedger,
   getEventPayouts,
   getEventTransitions,
+  retryPayout,
   type OrganizerLedgerEntry,
   type OrganizerPayout,
   type OrganizerTransition,
@@ -43,6 +44,8 @@ export function OrganizerActivityPanel({
   reloadToken: number;
 }) {
   const [state, setState] = useState<ActivityState>({ kind: "loading" });
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -66,6 +69,19 @@ export function OrganizerActivityPanel({
       });
     }
   }, [eventId]);
+
+  async function retry(payoutId: string) {
+    try {
+      setRetryingId(payoutId);
+      setRetryError(null);
+      await retryPayout(eventId, payoutId);
+      await load();
+    } catch (error) {
+      setRetryError(error instanceof Error ? error.message : "Unable to retry this payout.");
+    } finally {
+      setRetryingId(null);
+    }
+  }
 
   useEffect(() => {
     void load();
@@ -134,10 +150,27 @@ export function OrganizerActivityPanel({
                 </strong>
                 <p className="muted small">
                   {payout.submissionTitle ?? "Winning submission"} · {WHEN.format(new Date(payout.createdAt))}
+                  {payout.failureReason ? ` · ${payout.failureReason}` : ""}
                 </p>
+                {payout.status === "FAILED" ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={retryingId === payout.id}
+                    onClick={() => void retry(payout.id)}
+                  >
+                    {retryingId === payout.id ? "Retrying..." : "Retry"}
+                  </button>
+                ) : null}
               </li>
             ))}
           </RecordList>
+        </div>
+      ) : null}
+
+      {retryError ? (
+        <div className="banner banner-warn" role="alert">
+          <strong>Retry failed.</strong> {retryError}
         </div>
       ) : null}
 

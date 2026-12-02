@@ -229,8 +229,49 @@ export type OrganizerPayout = {
   status: string;
   amountKes: number;
   submissionTitle: string | null;
+  failureReason: string | null;
   createdAt: string;
 };
+
+export type AttentionItem = {
+  eventId: string;
+  title: string;
+  kind: "deposit" | "judging" | "payout";
+  reason: string;
+};
+
+export async function getOrganizerAttention(): Promise<AttentionItem[]> {
+  const payload = await getJson<{ items: AttentionItem[] }>("/api/organizer/attention");
+  return payload.items;
+}
+
+export async function retryPayout(eventId: string, payoutId: string): Promise<void> {
+  const response = await fetch(
+    `/api/events/${encodeURIComponent(eventId)}/payouts/${encodeURIComponent(payoutId)}/retry`,
+    {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+    },
+  );
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+}
+
+export async function approveMilestone(eventId: string, submissionId: string): Promise<void> {
+  const response = await fetch(
+    `/api/events/${encodeURIComponent(eventId)}/milestones/${encodeURIComponent(submissionId)}/approve`,
+    {
+      method: "POST",
+      cache: "no-store",
+      credentials: "same-origin",
+    },
+  );
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+}
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path, {
@@ -296,14 +337,14 @@ export async function getEventSubmissions(eventId: string): Promise<OrganizerSub
 
 export async function declareWinners(
   eventId: string,
-  submissionIds: string[],
+  winners: { submissionId: string; rank: number; amountKes: number }[],
 ): Promise<DeclaredWinner[]> {
   const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/winners`, {
     method: "POST",
     cache: "no-store",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ submissionIds }),
+    body: JSON.stringify({ winners }),
   });
   if (!response.ok) {
     throw await toApiError(response);
@@ -504,7 +545,29 @@ function normalizeSubmission(input: unknown): OrganizerSubmission {
     demoUrl: toNullableString(record.demoUrl ?? record.demo_url),
     status: String(record.status ?? "DEMO"),
     isWinner: record.isWinner === true,
+    winnerRank: typeof record.winnerRank === "number" ? record.winnerRank : null,
+    prizeAmountKes: toAmount(record.prizeAmountKes),
+    payee: isRecord(record.payee)
+      ? {
+          id: String(record.payee.id ?? ""),
+          displayName: String(record.payee.displayName ?? ""),
+          maskedAccount: String(record.payee.maskedAccount ?? ""),
+        }
+      : null,
+    milestone: isRecord(record.milestone)
+      ? {
+          reportUrl: toNullableString(record.milestone.reportUrl),
+          submittedAt: toNullableString(record.milestone.submittedAt),
+          approvedAt: toNullableString(record.milestone.approvedAt),
+        }
+      : null,
   };
+}
+
+function toAmount(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
 }
 
 function toEscrowState(value: unknown): EscrowState {

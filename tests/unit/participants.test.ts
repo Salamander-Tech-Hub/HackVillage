@@ -25,6 +25,10 @@ const submission = (
   demoUrl: null,
   status: "DEMO",
   isWinner: false,
+  winnerRank: null,
+  prizeAmountKes: null,
+  payee: null,
+  milestone: null,
   ...overrides,
 });
 

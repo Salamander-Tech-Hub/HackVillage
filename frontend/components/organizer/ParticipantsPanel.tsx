@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   OrganizerApiError,
+  approveMilestone,
   declareWinners,
   getEventSubmissions,
   getEventTeams,
@@ -23,17 +24,22 @@ type PanelState =
 
 type Tab = "projects" | "teams";
 
+type PrizeDraft = { rank: string; amount: string };
+
 export function ParticipantsPanel({
   eventId,
   status,
+  prizePoolKes,
 }: {
   eventId: string;
   status: string;
+  prizePoolKes: number;
 }) {
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [tab, setTab] = useState<Tab>("projects");
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, PrizeDraft>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -45,6 +51,7 @@ export function ParticipantsPanel({
         getEventSubmissions(eventId),
       ]);
       setSelectedIds(winnerIdsFromSubmissions(submissions));
+      setDrafts(draftsFromSubmissions(submissions));
       setState({ kind: "ready", teams, submissions });
     } catch (error) {
       setState({
@@ -76,15 +83,38 @@ export function ParticipantsPanel({
     state.kind === "ready" ? winnerIdsFromSubmissions(state.submissions) : [];
   const picking = canPickWinners(status);
   const dirty = picking && !sameWinnerSet(savedWinnerIds, selectedIds);
+  const amountDirty =
+    state.kind === "ready" &&
+    selectedIds.some((id) => {
+      const saved = state.submissions.find((submission) => submission.id === id);
+      const draft = drafts[id];
+      return (
+        Number(draft?.rank) !== (saved?.winnerRank ?? 0) ||
+        Number(draft?.amount) !== (saved?.prizeAmountKes ?? 0)
+      );
+    });
+  const amountsReady = selectedIds.every((id) => {
+    const draft = drafts[id];
+    return Number(draft?.rank) > 0 && Number(draft?.amount) > 0;
+  });
+  const prizeSum = selectedIds.reduce((total, id) => total + (Number(drafts[id]?.amount) || 0), 0);
 
   async function saveWinners() {
-    if (!picking || selectedIds.length === 0 || busy) return;
+    if (!picking || selectedIds.length === 0 || !amountsReady || busy) return;
     try {
       setBusy(true);
       setMessage(null);
-      await declareWinners(eventId, selectedIds);
+      await declareWinners(
+        eventId,
+        selectedIds.map((id) => ({
+          submissionId: id,
+          rank: Number(drafts[id]?.rank),
+          amountKes: Number(drafts[id]?.amount),
+        })),
+      );
       const submissions = await getEventSubmissions(eventId);
       setSelectedIds(winnerIdsFromSubmissions(submissions));
+      setDrafts(draftsFromSubmissions(submissions));
       setState((current) =>
         current.kind === "ready" ? { ...current, submissions } : current,
       );
@@ -98,6 +128,25 @@ export function ParticipantsPanel({
         error instanceof OrganizerApiError
           ? error.message
           : "Unable to save winners.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function approveHandover(submissionId: string) {
+    try {
+      setBusy(true);
+      setMessage(null);
+      await approveMilestone(eventId, submissionId);
+      const submissions = await getEventSubmissions(eventId);
+      setState((current) =>
+        current.kind === "ready" ? { ...current, submissions } : current,
+      );
+      setMessage("Handover approved. The milestone half can be paid.");
+    } catch (error) {
+      setMessage(
+        error instanceof OrganizerApiError ? error.message : "Unable to approve the handover.",
       );
     } finally {
       setBusy(false);
@@ -185,9 +234,17 @@ export function ParticipantsPanel({
       {state.kind === "ready" && tab === "projects" ? (
         <ProjectList
           projects={visibleProjects}
+          submissions={state.submissions}
           picking={picking}
+          status={status}
           selectedIds={selectedIds}
+          drafts={drafts}
+          busy={busy}
           onToggle={toggleWinner}
+          onDraft={(submissionId, draft) =>
+            setDrafts((current) => ({ ...current, [submissionId]: draft }))
+          }
+          onApprove={(submissionId) => void approveHandover(submissionId)}
         />
       ) : null}
 
@@ -200,7 +257,7 @@ export function ParticipantsPanel({
           <button
             type="button"
             className="btn primary"
-            disabled={busy || selectedIds.length === 0 || !dirty}
+            disabled={busy || selectedIds.length === 0 || !amountsReady || (!dirty && !amountDirty)}
             onClick={() => void saveWinners()}
           >
             {busy ? "Saving winners..." : "Finalize winners"}
@@ -208,9 +265,13 @@ export function ParticipantsPanel({
           <p className="muted small">
             {selectedIds.length === 0
               ? "Select at least one submitted project."
-              : dirty
-                ? `${selectedIds.length} selected. This replaces the current winner list.`
-                : "Winner list is up to date."}
+              : !amountsReady
+                ? "Set a rank and a prize amount for each selected winner."
+                : prizeSum !== prizePoolKes
+                  ? `Prize amounts add up to ${prizeSum.toLocaleString("en-KE")} of ${prizePoolKes.toLocaleString("en-KE")} KES.`
+                  : dirty || amountDirty
+                    ? `${selectedIds.length} selected. Amounts add up to the prize pool.`
+                    : "Winner list is up to date."}
           </p>
         </div>
       ) : state.kind === "ready" ? (
@@ -226,14 +287,26 @@ export function ParticipantsPanel({
 
 function ProjectList({
   projects,
+  submissions,
   picking,
+  status,
   selectedIds,
+  drafts,
+  busy,
   onToggle,
+  onDraft,
+  onApprove,
 }: {
   projects: ParticipantProject[];
+  submissions: OrganizerSubmission[];
   picking: boolean;
+  status: string;
   selectedIds: string[];
+  drafts: Record<string, PrizeDraft>;
+  busy: boolean;
   onToggle: (submissionId: string) => void;
+  onDraft: (submissionId: string, draft: PrizeDraft) => void;
+  onApprove: (submissionId: string) => void;
 }) {
   if (projects.length === 0) {
     return <p className="muted">No teams or projects match that search.</p>;
@@ -290,20 +363,128 @@ function ProjectList({
               {formatMembers(project.members) || "No members listed."}
             </p>
 
-            {picking && project.submissionId ? (
-              <label className="org-winner-toggle">
-                <input
-                  type="checkbox"
-                  checked={selected}
-                  onChange={() => onToggle(project.submissionId!)}
-                />
-                {selected ? "Selected winner" : "Select winner"}
-              </label>
+            {project.submissionId ? (
+              <WinnerFields
+                project={project}
+                submission={submissions.find((item) => item.id === project.submissionId) ?? null}
+                picking={picking}
+                status={status}
+                selected={selected}
+                draft={drafts[project.submissionId] ?? { rank: "", amount: "" }}
+                busy={busy}
+                onToggle={() => onToggle(project.submissionId!)}
+                onDraft={(draft) => onDraft(project.submissionId!, draft)}
+                onApprove={() => onApprove(project.submissionId!)}
+              />
             ) : null}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function WinnerFields({
+  project,
+  submission,
+  picking,
+  status,
+  selected,
+  draft,
+  busy,
+  onToggle,
+  onDraft,
+  onApprove,
+}: {
+  project: ParticipantProject;
+  submission: OrganizerSubmission | null;
+  picking: boolean;
+  status: string;
+  selected: boolean;
+  draft: PrizeDraft;
+  busy: boolean;
+  onToggle: () => void;
+  onDraft: (draft: PrizeDraft) => void;
+  onApprove: () => void;
+}) {
+  const milestone = submission?.milestone ?? null;
+  return (
+    <>
+      {submission?.payee ? (
+        <p className="muted small">
+          Payee: {submission.payee.displayName} · {submission.payee.maskedAccount}
+        </p>
+      ) : project.isWinner ? (
+        <p className="muted small">No payout account chosen yet.</p>
+      ) : null}
+
+      {picking ? (
+        <label className="org-winner-toggle">
+          <input type="checkbox" checked={selected} onChange={onToggle} />
+          {selected ? "Selected winner" : "Select winner"}
+        </label>
+      ) : null}
+
+      {picking && selected ? (
+        <div className="org-form-actions">
+          <label className="org-field">
+            Rank
+            <input
+              className="org-input"
+              type="number"
+              min="1"
+              aria-label={`Rank for ${project.title ?? "project"}`}
+              value={draft.rank}
+              onChange={(event) => onDraft({ ...draft, rank: event.target.value })}
+            />
+          </label>
+          <label className="org-field">
+            Prize amount (KES)
+            <input
+              className="org-input"
+              type="number"
+              min="1"
+              step="1"
+              aria-label={`Prize amount for ${project.title ?? "project"}`}
+              value={draft.amount}
+              onChange={(event) => onDraft({ ...draft, amount: event.target.value })}
+            />
+          </label>
+        </div>
+      ) : null}
+
+      {status === "CLOSED" && project.isWinner ? (
+        <div>
+          {!milestone?.reportUrl ? <p className="muted small">Waiting on the team for a handover link.</p> : null}
+          {milestone?.reportUrl && !milestone.approvedAt ? (
+            <p className="muted small">
+              Handover submitted.{" "}
+              <a className="ledger-link" href={milestone.reportUrl} target="_blank" rel="noreferrer">
+                Open report
+              </a>
+            </p>
+          ) : null}
+          {milestone?.approvedAt ? <p className="muted small">Handover approved.</p> : null}
+          {milestone?.reportUrl && !milestone.approvedAt ? (
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={onApprove}>
+              Approve handover
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function draftsFromSubmissions(submissions: OrganizerSubmission[]): Record<string, PrizeDraft> {
+  return Object.fromEntries(
+    submissions.map((submission) => [
+      submission.id,
+      {
+        rank: submission.winnerRank ? String(submission.winnerRank) : "",
+        amount: submission.prizeAmountKes ? String(submission.prizeAmountKes) : "",
+      },
+    ]),
   );
 }
 

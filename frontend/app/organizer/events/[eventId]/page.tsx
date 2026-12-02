@@ -46,7 +46,7 @@ const ACTION_COPY: Record<
   },
   VERIFY_ESCROW: {
     label: "Verify prize (test mode)",
-    hint: "Stub verification until Paystack webhooks are connected.",
+    hint: "Marks the vault funded when Paystack is not configured. Production waits for the Paystack webhook.",
     primary: true,
   },
   PUBLISH: {
@@ -139,7 +139,7 @@ function OrganizerEventDetail({
 
   useEffect(() => {
     if (!waitingForDeposit || state.kind !== "ready") return;
-    if (state.event.status !== "PENDING_ESCROW") {
+    if (isDepositVerified(state.event.escrow?.state)) {
       router.replace(`/organizer/events/${encodeURIComponent(params.eventId)}`);
       return;
     }
@@ -178,7 +178,7 @@ function OrganizerEventDetail({
 
       {state.kind === "ready" &&
       waitingForDeposit &&
-      state.event.status === "PENDING_ESCROW" ? (
+      !isDepositVerified(state.event.escrow?.state) ? (
         <div className="banner" role="status">
           <strong>Waiting for payment confirmation.</strong> Paystack has not verified the prize deposit yet. This page refreshes automatically.
         </div>
@@ -209,7 +209,11 @@ function OrganizerEventDetail({
             />
           ) : null}
           {state.event.status !== "DRAFT" && state.event.status !== "PENDING_ESCROW" ? (
-            <ParticipantsPanel eventId={state.event.id} status={String(state.event.status)} />
+            <ParticipantsPanel
+              eventId={state.event.id}
+              status={String(state.event.status)}
+              prizePoolKes={state.event.prizePoolKes}
+            />
           ) : null}
           <OrganizerMoneyPanel
             eventId={state.event.id}
@@ -219,7 +223,7 @@ function OrganizerEventDetail({
           />
           <OrganizerActivityPanel eventId={state.event.id} reloadToken={recordToken} />
           {state.event.status !== "DRAFT" ? (
-            <AssignJudgeForm eventId={state.event.id} />
+            <AssignJudgeForm eventId={state.event.id} status={String(state.event.status)} />
           ) : null}
         </>
       ) : null}
@@ -358,6 +362,10 @@ function formatDateRange(startsAt: string | null, endsAt: string | null) {
   const start = DATE_FMT.format(new Date(startsAt));
   if (!endsAt) return start;
   return `${start} → ${DATE_FMT.format(new Date(endsAt))}`;
+}
+
+function isDepositVerified(state: string | undefined): boolean {
+  return state === "PRIZE_VAULT" || state === "PARTIAL_RELEASED" || state === "FULLY_RELEASED";
 }
 
 function formatFormat(format: OrganizerEvent["format"]) {

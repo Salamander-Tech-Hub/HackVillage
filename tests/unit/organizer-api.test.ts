@@ -227,14 +227,22 @@ describe("organizerApi", { timeout: 15_000 }, () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const { declareWinners } = await import("@/lib/organizerApi");
-    const winners = await declareWinners("evt-1", ["sub-1", "sub-2"]);
+    const winners = await declareWinners("evt-1", [
+      { submissionId: "sub-1", rank: 1, amountKes: 60000 },
+      { submissionId: "sub-2", rank: 2, amountKes: 40000 },
+    ]);
 
     expect(winners).toEqual([{ id: "sub-1", title: "SoilSense", teamId: "team-1" }]);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/events/evt-1/winners",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ submissionIds: ["sub-1", "sub-2"] }),
+        body: JSON.stringify({
+          winners: [
+            { submissionId: "sub-1", rank: 1, amountKes: 60000 },
+            { submissionId: "sub-2", rank: 2, amountKes: 40000 },
+          ],
+        }),
       }),
     );
   });

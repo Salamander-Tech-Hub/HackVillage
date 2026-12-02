@@ -117,6 +117,14 @@ export interface OrganizerSubmission {
   demoUrl: string | null;
   status: string;
   isWinner: boolean;
+  winnerRank: number | null;
+  prizeAmountKes: number | null;
+  payee: { id: string; displayName: string; maskedAccount: string } | null;
+  milestone: {
+    reportUrl: string | null;
+    submittedAt: string | null;
+    approvedAt: string | null;
+  } | null;
 }
 
 export interface DeclaredWinner {
