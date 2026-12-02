@@ -96,6 +96,7 @@ model User {
   eventTransitions EventTransition[] @relation("TransitionActor")
   payoutRecipients PayoutRecipient[]
   milestonesApproved Milestone[]     @relation("MilestoneApprover")
+  registrations    Registration[]
 }
 
 model DeveloperProfile {
@@ -127,6 +128,7 @@ model Event {
   updatedAt        DateTime    @updatedAt
 
   teams            Team[]
+  registrations    Registration[]
   submissions      Submission[]
   escrowVault      EscrowVault?
   judgeAssignments JudgeAssignment[]
@@ -135,6 +137,19 @@ model Event {
   transitions      EventTransition[]
 
   @@index([organizerId])
+}
+
+// One person signed up for an event. Joining a team records the same row.
+model Registration {
+  id        String   @id @default(cuid())
+  eventId   String
+  userId    String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+  @@index([userId])
 }
 
 model Team {
