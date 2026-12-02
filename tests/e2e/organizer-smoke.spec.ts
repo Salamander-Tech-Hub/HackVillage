@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test";
 
 const PASSWORD = "hackvillage-demo";
 
@@ -22,8 +22,11 @@ test("organizer drives one event from draft through both payouts", async ({ page
     await page.getByLabel("Start date and time").fill("2026-12-10T09:00");
     await page.getByLabel("End date and time").fill("2026-12-12T18:00");
     await page.getByLabel("Problem statement").fill("Ship a small tool that a clinic can actually use.");
+    const createdPromise = waitForDraftSave(page);
     await page.getByRole("button", { name: "Save draft" }).click();
-    await page.waitForURL(/\/organizer\/events\/(?!new(?:\/|$))/);
+    const created = await createdPromise;
+    expect(created.ok(), await created.text()).toBeTruthy();
+    await expect(page).toHaveURL(/\/organizer\/events\/(?!new(?:\/|$))/);
     const eventId = new URL(page.url()).pathname.split("/").pop() ?? "";
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
@@ -96,6 +99,21 @@ test("organizer drives one event from draft through both payouts", async ({ page
     await judge.dispose();
   }
 });
+
+async function waitForDraftSave(page: Page): Promise<Response> {
+  try {
+    return await page.waitForResponse(
+      (response) => response.url().endsWith("/api/events") && response.request().method() === "POST",
+      { timeout: 20_000 },
+    );
+  } catch (error) {
+    const details = await page.locator(".org-error, [role='alert']").allTextContents();
+    throw new Error(
+      `Saving the draft did not reach the server at ${page.url()}. ${details.join(" ")}`.trim(),
+      { cause: error },
+    );
+  }
+}
 
 async function signIn(api: APIRequestContext, email: string) {
   const response = await api.post("/api/auth/sign-in", {
