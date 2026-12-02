@@ -1,10 +1,12 @@
 import { prisma } from "@backend/lib/db";
+import { createPaystackClient, isPaystackConfigured } from "@backend/lib/paystack";
 import { maskAccount, MoneyError } from "@backend/services/money/money";
 
 export type RecipientInput = {
   type: "MPESA" | "BANK";
   account: string;
   displayName: string;
+  bankCode?: string | null;
 };
 
 export type PublicRecipient = {
@@ -20,23 +22,70 @@ export async function upsertRecipient(
   input: RecipientInput,
 ): Promise<PublicRecipient> {
   const account = input.account.trim();
+  const displayName = input.displayName.trim();
+  const bankCode = input.type === "BANK" ? input.bankCode?.trim() || null : null;
   if (account.length < 6) {
     throw new MoneyError("PRECONDITION_FAILED", "Enter a valid payout account.");
   }
+  if (!displayName) {
+    throw new MoneyError("PRECONDITION_FAILED", "Enter the name on the account.");
+  }
+  if (input.type === "BANK" && !bankCode) {
+    throw new MoneyError("PRECONDITION_FAILED", "Enter the bank code.");
+  }
+
+  const paystackRecipientCode = await recipientCodeFor({
+    userId,
+    type: input.type,
+    account,
+    displayName,
+    bankCode,
+  });
 
   const data = {
     method: input.type,
     accountRef: account,
-    accountName: input.displayName.trim(),
-    paystackRecipientCode: `stub_rcp_${userId}`,
+    accountName: displayName,
+    bankCode,
+    paystackRecipientCode,
     verifiedAt: new Date(),
   };
-  const existing = await prisma.payoutRecipient.findFirst({ where: { userId } });
+  const existing = await prisma.payoutRecipient.findFirst({
+    where: { userId },
+    orderBy: { createdAt: "desc" },
+  });
   const record = existing
     ? await prisma.payoutRecipient.update({ where: { id: existing.id }, data })
     : await prisma.payoutRecipient.create({ data: { userId, ...data } });
 
   return toPublicRecipient(record);
+}
+
+async function recipientCodeFor(input: {
+  userId: string;
+  type: "MPESA" | "BANK";
+  account: string;
+  displayName: string;
+  bankCode: string | null;
+}): Promise<string> {
+  if (!isPaystackConfigured()) {
+    return `stub_rcp_${input.userId}`;
+  }
+
+  try {
+    const created = await createPaystackClient().createTransferRecipient({
+      type: input.type,
+      name: input.displayName,
+      accountNumber: input.account,
+      bankCode: input.bankCode ?? undefined,
+    });
+    return created.recipientCode;
+  } catch (error) {
+    throw new MoneyError(
+      "PRECONDITION_FAILED",
+      error instanceof Error ? error.message : "Paystack could not save this account.",
+    );
+  }
 }
 
 export async function getRecipient(userId: string): Promise<PublicRecipient | null> {

@@ -23,6 +23,7 @@ type PrizeDuty = {
 export function PayoutAccountPanel() {
   const [type, setType] = useState<"MPESA" | "BANK">("MPESA");
   const [account, setAccount] = useState("");
+  const [bankCode, setBankCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [saved, setSaved] = useState<Recipient | null>(null);
   const [prizes, setPrizes] = useState<PrizeDuty[]>([]);
@@ -45,7 +46,12 @@ export function PayoutAccountPanel() {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, account, displayName }),
+        body: JSON.stringify({
+          type,
+          account,
+          displayName,
+          bankCode: type === "BANK" ? bankCode : undefined,
+        }),
       });
       const payload = (await response.json()) as {
         recipient?: Recipient;
@@ -102,7 +108,7 @@ export function PayoutAccountPanel() {
   return (
     <section className="org-form">
       {saved ? (
-        <p>
+        <p role="status">
           Saved account: <strong>{saved.displayName}</strong> · {saved.type} · {saved.maskedAccount}
         </p>
       ) : (
@@ -135,10 +141,24 @@ export function PayoutAccountPanel() {
             className="org-input"
             value={account}
             onChange={(event) => setAccount(event.target.value)}
+            autoComplete="off"
             minLength={6}
             required
           />
         </label>
+        {type === "BANK" ? (
+          <label className="org-field">
+            Bank code
+            <input
+              className="org-input"
+              value={bankCode}
+              onChange={(event) => setBankCode(event.target.value)}
+              minLength={1}
+              maxLength={20}
+              required
+            />
+          </label>
+        ) : null}
         <button type="submit" className="btn primary" disabled={busy}>
           {busy ? "Saving..." : "Save payout account"}
         </button>

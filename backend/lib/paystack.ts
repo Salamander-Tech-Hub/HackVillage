@@ -46,6 +46,12 @@ export type PaystackClient = {
     reference: string;
     reason: string;
   }): Promise<{ transferCode: string }>;
+  createTransferRecipient(input: {
+    type: "MPESA" | "BANK";
+    name: string;
+    accountNumber: string;
+    bankCode?: string;
+  }): Promise<{ recipientCode: string }>;
 };
 
 export function createStubPaystackClient(): PaystackClient {
@@ -58,6 +64,9 @@ export function createStubPaystackClient(): PaystackClient {
     },
     async initiateTransfer(input) {
       return { transferCode: `stub-transfer-${input.reference}` };
+    },
+    async createTransferRecipient(input) {
+      return { recipientCode: `stub_rcp_${input.accountNumber}` };
     },
   };
 }
@@ -116,6 +125,16 @@ export function createPaystackClient(
         reference: input.reference,
       });
       return { transferCode: data.transfer_code };
+    },
+    async createTransferRecipient(input) {
+      const data = await paystackRequest<{ recipient_code: string }>("/transferrecipient", {
+        type: input.type === "MPESA" ? "mobile_money" : "kepss",
+        name: input.name,
+        account_number: input.accountNumber,
+        bank_code: input.type === "MPESA" ? "MPESA" : input.bankCode,
+        currency: "KES",
+      });
+      return { recipientCode: data.recipient_code };
     },
   };
 }

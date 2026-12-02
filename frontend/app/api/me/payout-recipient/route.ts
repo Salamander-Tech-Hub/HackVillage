@@ -4,11 +4,18 @@ import { getRecipient, upsertRecipient } from "@backend/services/money/recipient
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-const schema = z.object({
-  type: z.enum(["MPESA", "BANK"]),
-  account: z.string().trim().min(6),
-  displayName: z.string().trim().min(1).max(80),
-});
+const schema = z
+  .object({
+    type: z.enum(["MPESA", "BANK"]),
+    account: z.string().trim().min(6).max(32),
+    displayName: z.string().trim().min(1).max(80),
+    bankCode: z.string().trim().min(1).max(20).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === "BANK" && !value.bankCode) {
+      ctx.addIssue({ code: "custom", message: "Enter the bank code.", path: ["bankCode"] });
+    }
+  });
 
 export async function GET() {
   try {

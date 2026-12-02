@@ -303,6 +303,7 @@ model PayoutRecipient {
   method                PayoutMethod
   accountRef            String
   accountName           String
+  bankCode              String?
   paystackRecipientCode String?
   verifiedAt            DateTime?
   user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
