@@ -77,3 +77,11 @@ jobs:
 
       - name: Organizer browser smoke
         run: npm run test:e2e
+
+      - name: Upload the smoke trace
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: organizer-smoke-trace
+          path: test-results
+          if-no-files-found: ignore
