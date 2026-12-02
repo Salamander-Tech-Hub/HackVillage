@@ -5,6 +5,7 @@ import {
   judgingReadiness,
   JudgingError,
 } from "@backend/services/judging/judging";
+import { assertJudgeRemovable } from "@backend/services/judging/judging.service";
 
 describe("judging rules", () => {
   it("requires at least three non-empty feedback points", () => {
@@ -79,5 +80,11 @@ describe("judging progress", () => {
     });
     expect(result.isReadyToClose).toBe(true);
     expect(result.percentage).toBe(100);
+  });
+
+  it("lets an organizer remove a judge only before judging starts", () => {
+    expect(() => assertJudgeRemovable("LIVE")).not.toThrow();
+    expect(() => assertJudgeRemovable("JUDGING")).toThrow(/once judging has started/i);
+    expect(() => assertJudgeRemovable("CLOSED")).toThrow(/once judging has started/i);
   });
 });

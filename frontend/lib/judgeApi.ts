@@ -73,7 +73,13 @@ export function assignJudge(eventId: string, email: string) {
 }
 
 export function listEventJudges(eventId: string) {
-  return request<{ judges: { id: string; judgeEmail: string; judgeName: string | null }[] }>(
-    `/api/events/${encodeURIComponent(eventId)}/judges`,
-  );
+  return request<{
+    judges: { id: string; judgeId: string; judgeEmail: string; judgeName: string | null }[];
+  }>(`/api/events/${encodeURIComponent(eventId)}/judges`);
+}
+
+export function removeJudge(eventId: string, judgeId: string) {
+  return request(`/api/events/${encodeURIComponent(eventId)}/judges/${encodeURIComponent(judgeId)}`, {
+    method: "DELETE",
+  });
 }

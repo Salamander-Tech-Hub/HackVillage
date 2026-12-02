@@ -172,6 +172,39 @@ export async function assignJudge(
   };
 }
 
+export function assertJudgeRemovable(status: string): void {
+  if (status === "JUDGING" || status === "CLOSED" || status === "ARCHIVED") {
+    throw new JudgingError(
+      "PRECONDITION_FAILED",
+      "Judges cannot be removed once judging has started.",
+    );
+  }
+}
+
+export async function removeJudge(
+  eventId: string,
+  judgeId: string,
+  actorId: string,
+  actorRole: string,
+): Promise<void> {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event) {
+    throw new JudgingError("NOT_FOUND", "Event not found");
+  }
+  if (event.organizerId !== actorId && actorRole !== "ADMIN") {
+    throw new JudgingError("FORBIDDEN", "You do not own this event");
+  }
+  assertJudgeRemovable(event.status);
+
+  const assignment = await prisma.judgeAssignment.findUnique({
+    where: { eventId_judgeId: { eventId, judgeId } },
+  });
+  if (!assignment) {
+    throw new JudgingError("NOT_FOUND", "That judge is not assigned to this event.");
+  }
+  await prisma.judgeAssignment.delete({ where: { id: assignment.id } });
+}
+
 export async function listJudgeAssignments(judgeId: string): Promise<ApiJudgeEvent[]> {
   const assignments = await prisma.judgeAssignment.findMany({
     where: { judgeId },
