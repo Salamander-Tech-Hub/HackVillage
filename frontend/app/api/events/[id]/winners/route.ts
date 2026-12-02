@@ -5,7 +5,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 const schema = z.object({
-  submissionIds: z.array(z.string().min(1)).min(1),
+  winners: z
+    .array(
+      z.object({
+        submissionId: z.string().min(1),
+        rank: z.number().int().positive(),
+        amountKes: z.number().int().positive(),
+      }),
+    )
+    .min(1),
 });
 
 export async function POST(
@@ -17,7 +25,7 @@ export async function POST(
     const parsed = schema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json(
-        { error: { code: "VALIDATION_ERROR", message: "Select at least one winning submission." } },
+        { error: { code: "VALIDATION_ERROR", message: "Set a rank and a prize amount for each winner." } },
         { status: 400 },
       );
     }
@@ -25,7 +33,7 @@ export async function POST(
       eventId: params.id,
       actorId: session.userId,
       actorRole: session.role,
-      submissionIds: parsed.data.submissionIds,
+      winners: parsed.data.winners,
     });
     return NextResponse.json({ winners });
   } catch (error) {
