@@ -14,7 +14,7 @@ import type { z } from "zod";
 
 export const ORGANIZER_EVENT_INCLUDE = {
   escrowVault: true,
-  _count: { select: { submissions: true, registrations: true } },
+  _count: { select: { submissions: true } },
 } as const;
 
 export type OrganizerEventEscrow = {
@@ -67,14 +67,14 @@ export type OrganizerEventRecord = {
     amountKes: { toString(): string } | number;
     publicLedgerUrl: string | null;
   } | null;
-  _count: { submissions: number; registrations: number };
+  _count: { submissions: number; registrations?: number };
 };
 
 export function toApiEvent(event: OrganizerEventRecord): OrganizerApiEvent {
   const prizePoolKes = Number(event.prizePoolKes);
   const startsAt = event.startsAt?.toISOString() ?? null;
   const endsAt = event.endsAt?.toISOString() ?? null;
-  const registrationsCount = event._count.registrations;
+  const registrationsCount = event._count.registrations ?? 0;
   const paystackConfigured = isPaystackConfigured();
 
   return {

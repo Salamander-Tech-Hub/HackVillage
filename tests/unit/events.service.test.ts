@@ -79,4 +79,10 @@ describe("toApiEvent", () => {
     expect(event.registrationsCount).toBe(0);
     expect(event.submissionsCount).toBe(0);
   });
+
+  it("counts registrations as zero until that relation exists", () => {
+    const event = toApiEvent(makeEvent({ _count: { submissions: 3 } }));
+    expect(event.registrationsCount).toBe(0);
+    expect(event.submissionsCount).toBe(3);
+  });
 });
