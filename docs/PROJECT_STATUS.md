@@ -1,6 +1,6 @@
 # HackVillage Project Status
 
-**Updated:** 20 October 2026  
+**Updated:** 2 December 2026  
 **Scope:** Current frontend, backend, database, testing, and production readiness
 
 ## Payments decision (v1)
@@ -20,7 +20,7 @@ HackVillage currently has a credible product foundation:
 - A Prisma schema covering events, teams, submissions, judging, escrow, payouts, media, and career features
 - A passing local build, lint, typecheck, and unit-test suite
 
-Organizer dashboard board: [#86](https://github.com/Salamander-Tech-Hub/HackVillage/issues/86). Phase 1 (#72, #73, #74) is claimed and in review on [PR #87](https://github.com/Salamander-Tech-Hub/HackVillage/pull/87).
+Organizer funding, judging, ranked payouts, handover approval, and the Paystack deposit webhook are on this branch. The remaining organizer board is [#104](https://github.com/Salamander-Tech-Hub/HackVillage/issues/104).
 
 The project is not yet production-ready. Most of the differentiating product loop—event creation in the UI, registration, teams, submissions, judging, escrow verification, and payouts—either remains incomplete or exists only as schema and service stubs.
 
@@ -45,19 +45,15 @@ The project is not yet production-ready. Most of the differentiating product loo
 |---|---|---|
 | Authentication | Uses a shared local demo password rather than production identity | [#47](https://github.com/Salamander-Tech-Hub/HackVillage/issues/47) |
 | Organizer events | Create/edit draft forms are available; later lifecycle actions stay on the event detail page | [#6](https://github.com/Salamander-Tech-Hub/HackVillage/issues/6) |
-| Organizer event detail | Escrow start, test verification, and publish are wired; live Paystack is still a stub | [#7](https://github.com/Salamander-Tech-Hub/HackVillage/issues/7) |
-| Organizer data | Dashboard now receives camelCase events with counts, escrow, location, and format | [#46](https://github.com/Salamander-Tech-Hub/HackVillage/issues/46) |
+| Organizer event detail | Fund, verify, publish, judging, close, and both payouts are wired. Live Paystack still needs a real key | [#7](https://github.com/Salamander-Tech-Hub/HackVillage/issues/7) |
+| Organizer data | Dashboard receives camelCase events with counts, escrow, location, and format | [#46](https://github.com/Salamander-Tech-Hub/HackVillage/issues/46) |
 | Public events | Needs pagination, filtering, richer verification details, and participation actions | [#57](https://github.com/Salamander-Tech-Hub/HackVillage/issues/57) |
 | Attendee profile | Uses a minimal profile instead of verified Proof of Work history | [#39](https://github.com/Salamander-Tech-Hub/HackVillage/issues/39) |
 | Route resilience | Loading/error boundaries and low-power 3D fallbacks are incomplete | [#58](https://github.com/Salamander-Tech-Hub/HackVillage/issues/58) |
 
 ### Not yet implemented
 
-- Winner declaration
 - Richer team administration beyond create/join
-- Escrow deposit and verification UI
-- Payout recipient onboarding and verification
-- Instant and milestone payout status UI
 - Public developer portfolio and project gallery
 - Functional administrator operations workspace
 
@@ -78,7 +74,7 @@ The project is not yet production-ready. Most of the differentiating product loo
 
 | Area | Current limitation | Related issue |
 |---|---|---|
-| Event lifecycle | Server-enforced transitions exist; Paystack verification remains a test stub | [#49](https://github.com/Salamander-Tech-Hub/HackVillage/issues/49) |
+| Event lifecycle | Server-enforced transitions exist. Test verify is refused in production; Paystack confirms the deposit | [#49](https://github.com/Salamander-Tech-Hub/HackVillage/issues/49) |
 | Database bootstrap | Baseline Prisma migration is committed; apply with `npm run db:migrate:deploy` | [#42](https://github.com/Salamander-Tech-Hub/HackVillage/issues/42) |
 | Build/runtime database behavior | Public pages can incorrectly depend on database access during builds | [#48](https://github.com/Salamander-Tech-Hub/HackVillage/issues/48) |
 | Health endpoint | Reports process, required env, and database readiness | [#51](https://github.com/Salamander-Tech-Hub/HackVillage/issues/51) |
@@ -87,11 +83,11 @@ The project is not yet production-ready. Most of the differentiating product loo
 
 | Area | What remains | Related issue |
 |---|---|---|
-| Escrow | Deposit initialize + signed Paystack webhook path; live Paystack still optional | [#40](https://github.com/Salamander-Tech-Hub/HackVillage/issues/40) |
-| Payouts | Recipient onboarding, idempotent 50/50 releases, admin retry | [#38](https://github.com/Salamander-Tech-Hub/HackVillage/issues/38), [#55](https://github.com/Salamander-Tech-Hub/HackVillage/issues/55) |
+| Escrow | Signed Paystack webhook verifies the deposit. A real Paystack key is still required in production | [#40](https://github.com/Salamander-Tech-Hub/HackVillage/issues/40) |
+| Payouts | Ranked amounts, chosen recipient, handover gate, and a ledger-backed retry | [#38](https://github.com/Salamander-Tech-Hub/HackVillage/issues/38), [#55](https://github.com/Salamander-Tech-Hub/HackVillage/issues/55) |
 | Public ledger | Deposit and payout ledger rows with public explorer URLs | [#50](https://github.com/Salamander-Tech-Hub/HackVillage/issues/50) |
 | Teams | Registration, team creation, and joining exist; richer team admin still later | [#10](https://github.com/Salamander-Tech-Hub/HackVillage/issues/10) |
-| Submissions and judging | Submit/update, assignments, 3-point feedback, and close-gate exist | [#41](https://github.com/Salamander-Tech-Hub/HackVillage/issues/41) |
+| Submissions and judging | Submit, assign, remove-before-judging, 3-point feedback, and the close gate | [#41](https://github.com/Salamander-Tech-Hub/HackVillage/issues/41) |
 | Administration | Overview, audit log, and payout retry recovery are available | [#53](https://github.com/Salamander-Tech-Hub/HackVillage/issues/53) |
 
 ## Testing and operations status
