@@ -26,6 +26,9 @@ export default async function AttendeePage() {
             <Link className="btn primary" href="/events">
               Browse events
             </Link>
+            <Link className="btn" href="/developer/payout">
+              Payout account
+            </Link>
           </div>
         </div>
 
