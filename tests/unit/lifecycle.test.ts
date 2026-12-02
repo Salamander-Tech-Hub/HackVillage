@@ -79,6 +79,8 @@ describe("event lifecycle", () => {
     expect(visibleOrganizerActions("PRIZE_VERIFIED", true)).toEqual(["PUBLISH"]);
     expect(() => assertTestVerifyAllowed(true)).toThrow(/Paystack is not configured/i);
     expect(() => assertTestVerifyAllowed(false)).not.toThrow();
+    expect(() => assertTestVerifyAllowed(false, "production")).toThrow(/not available in production/i);
+    expect(() => assertTestVerifyAllowed(true, "production")).toThrow(/not available in production/i);
   });
 
   it("requires a verified prize vault before publishing", () => {

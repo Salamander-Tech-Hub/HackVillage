@@ -72,7 +72,16 @@ export function visibleOrganizerActions(
   });
 }
 
-export function assertTestVerifyAllowed(paystackConfigured: boolean): void {
+export function assertTestVerifyAllowed(
+  paystackConfigured: boolean,
+  nodeEnv: string = process.env.NODE_ENV ?? "development",
+): void {
+  if (nodeEnv === "production") {
+    throw new LifecycleError(
+      "PRECONDITION_FAILED",
+      "Test-mode prize verification is not available in production.",
+    );
+  }
   if (paystackConfigured) {
     throw new LifecycleError(
       "PRECONDITION_FAILED",
