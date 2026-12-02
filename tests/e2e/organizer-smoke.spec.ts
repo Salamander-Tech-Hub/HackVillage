@@ -90,7 +90,7 @@ test("organizer drives one event from draft through both payouts", async ({ page
     await page.getByRole("button", { name: "Pay instant 50%" }).click();
     await expect(page.getByText("SUCCESS").first()).toBeVisible();
     await page.getByRole("button", { name: "Approve handover" }).click();
-    await expect(page.getByText("Handover approved.")).toBeVisible();
+    await expect(page.getByText("Handover approved.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Pay milestone 50%" }).click();
     await expect(page.getByText("SUCCESS")).toHaveCount(2);
     await expect(page.getByLabel("Event status: Closed")).toBeVisible();
