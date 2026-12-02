@@ -1,4 +1,5 @@
 import { prisma } from "@backend/lib/db";
+import { maskAccount } from "@backend/services/money/money";
 import {
   assertOpenForParticipation,
   assertOpenForSubmission,
@@ -37,6 +38,14 @@ export type ApiSubmission = {
   demoUrl: string | null;
   status: string;
   isWinner: boolean;
+  winnerRank: number | null;
+  prizeAmountKes: number | null;
+  payee: { id: string; displayName: string; maskedAccount: string } | null;
+  milestone: {
+    reportUrl: string | null;
+    submittedAt: string | null;
+    approvedAt: string | null;
+  } | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -82,6 +91,18 @@ function toSubmission(row: {
   demoUrl: string | null;
   status: string;
   isWinner: boolean;
+  winnerRank?: number | null;
+  prizeAmountKes?: { toString(): string } | number | null;
+  payoutRecipient?: {
+    id: string;
+    accountName: string;
+    accountRef: string;
+  } | null;
+  milestone?: {
+    reportUrl: string | null;
+    submittedAt: Date | null;
+    approvedAt: Date | null;
+  } | null;
   createdAt: Date;
   updatedAt: Date;
   team?: { name: string } | null;
@@ -96,6 +117,22 @@ function toSubmission(row: {
     demoUrl: row.demoUrl,
     status: row.status,
     isWinner: row.isWinner,
+    winnerRank: row.winnerRank ?? null,
+    prizeAmountKes: row.prizeAmountKes == null ? null : Number(row.prizeAmountKes),
+    payee: row.payoutRecipient
+      ? {
+          id: row.payoutRecipient.id,
+          displayName: row.payoutRecipient.accountName,
+          maskedAccount: maskAccount(row.payoutRecipient.accountRef),
+        }
+      : null,
+    milestone: row.milestone
+      ? {
+          reportUrl: row.milestone.reportUrl,
+          submittedAt: row.milestone.submittedAt?.toISOString() ?? null,
+          approvedAt: row.milestone.approvedAt?.toISOString() ?? null,
+        }
+      : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -304,7 +341,11 @@ export async function listEventSubmissions(eventId: string): Promise<ApiSubmissi
   const submissions = await prisma.submission.findMany({
     where: { eventId },
     orderBy: { createdAt: "asc" },
-    include: { team: { select: { name: true } } },
+    include: {
+      team: { select: { name: true } },
+      payoutRecipient: true,
+      milestone: true,
+    },
   });
   return submissions.map(toSubmission);
 }
