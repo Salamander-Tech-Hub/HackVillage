@@ -10,6 +10,7 @@ export type DisburseInput = {
     type: "mpesa" | "bank";
     accountRef: string;
     name: string;
+    recipientCode?: string;
   };
   reason: "INSTANT_50" | "MILESTONE_50";
 };
@@ -35,7 +36,7 @@ export async function disburse(input: DisburseInput): Promise<DisburseResult> {
     const client = createPaystackClient();
     const transfer = await client.initiateTransfer({
       amountKes: input.amountKes,
-      recipientCode: input.recipient.accountRef,
+        recipientCode: input.recipient.recipientCode || input.recipient.accountRef,
       reference: input.idempotencyKey,
       reason: input.reason,
     });
